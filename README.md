@@ -1,42 +1,80 @@
-# Cloud Digital Twin for Infrastructure Simulation and Predictive Analysis
+# CloudTwin · Cloud infrastructure simulation and forecasting
 
-A software-only academic prototype that represents a small cloud fleet as a Digital Twin. It supports infrastructure management, workload and failure what-if simulation, SQLite persistence, resource forecasting, chronological model evaluation, and recommendations.
+CloudTwin lets you change the workload on a virtual server fleet, simulate a failure, and see how the remaining servers respond. It runs locally with synthetic data. You can explore capacity decisions without a cloud account or access to production systems.
 
-## Included in this final package
+[Explore the screenshots](#screenshots) · [Review the results](#simulation-results) · [Run locally](#run-locally)
 
-- React + Vite frontend with Dashboard, Infrastructure, Simulation Lab, Prediction, and Analytics pages.
-- FastAPI backend and SQLite database.
-- Four initial virtual servers; add and restore server actions.
-- Workload increase/decrease simulation.
-- Server failure simulation with workload redistribution.
-- Fleet-level metric snapshots (one average CPU/RAM point per simulation snapshot) to avoid plotting per-server rows as a misleading continuous fleet trend.
-- Random Forest forecast when sufficient history is available.
-- Chronological 80/20 train/test evaluation (no random shuffle).
-- CPU and RAM MAE and RMSE on held-out samples.
-- Actual-vs-predicted CPU and RAM charts.
-- A persistence-baseline fallback for short histories or missing scikit-learn.
-- Safe database migration that retains an existing `digital_twin.db` and backfills fleet snapshots from old metric rows.
-- Improved failure-server selection so stale/failed server IDs are cleared and cannot be selected in the UI.
+## Screenshots
 
-## Requirements for macOS / Apple Silicon
+**Infrastructure dashboard** — Four servers are running. The fleet averages 70.85% CPU usage, but two servers are flagged as high risk.
 
-- macOS on Apple Silicon or Intel
-- Python 3.10–3.12 recommended (3.12 is a good choice)
-- Node.js 20 or newer and npm
-- No physical hardware, AWS account, or Docker is needed for local use
+![CloudTwin dashboard with server counts and average CPU and RAM over 13 snapshots](screenshots/dashboard.webp)
 
-## Start the application
+| Infrastructure | Simulation Lab |
+| --- | --- |
+| [![Utilization for four virtual servers](screenshots/infrastructure.webp)](screenshots/infrastructure.webp) | [![Completed 40% workload increase with before and after metrics](screenshots/simulation-lab.webp)](screenshots/simulation-lab.webp) |
+| Inspect individual servers. Cloud-Server-04 reached 100% CPU even though the fleet average was lower. | Compare resource usage before and after a workload change and review the scaling recommendation. |
 
-Extract this ZIP. Open Terminal in the extracted `cloud-digital-twin` folder. If you extracted it into Downloads, use the commands below.
+| Prediction | Analytics |
+| --- | --- |
+| [![Random Forest forecasts and CPU and RAM holdout errors](screenshots/prediction.webp)](screenshots/prediction.webp) | [![Fleet trends and simulation history for three workload increases](screenshots/analytics.webp)](screenshots/analytics.webp) |
+| Check the next forecast, training and test counts, and error metrics. | Trace utilization across snapshots and compare the effects of successive workload changes. |
+
+## Features and architecture
+
+| Component | Technology | Role |
+| --- | --- | --- |
+| [Web interface](frontend/src) | React, Vite, Recharts | Displays the fleet, scenario controls, forecasts, and historical trends. |
+| [API](backend/app/main.py) | Python, FastAPI, Uvicorn | Handles requests to inspect, add, and restore virtual servers and run scenarios. |
+| [Simulation](backend/app/services/simulation.py) | Python | Adjusts workload or simulates a server failure and redistributes load across running servers. |
+| [Storage](backend/app/database.py) | SQLite | Persists server state, scenario history, and snapshots across restarts. |
+| [Forecasting](backend/app/services/prediction.py) | scikit-learn, NumPy | Uses separate Random Forest regressors for CPU and RAM, with a last-value fallback for short histories or unavailable scikit-learn. |
+
+Each point on the dashboard represents one snapshot. CloudTwin averages CPU and RAM across running servers at that point, so adding a server does not create an extra time step in the chart.
+
+## Simulation results
+
+In the example above, a **40% workload increase** produced the following changes across four simulated servers.
+
+| Fleet average | Before | After | Change in percentage points |
+| --- | ---: | ---: | ---: |
+| CPU | 51.75% | 70.85% | +19.10 |
+| RAM | 58.50% | 70.20% | +11.70 |
+
+The dashboard and infrastructure views show why both levels matter. A fleet average near 71% can hide a server that has already reached its CPU limit.
+
+### Forecast evaluation
+
+CloudTwin uses the current snapshot and the change since the previous snapshot to predict the next one. It keeps examples in time order and reserves the latest examples for testing. The Prediction screen compares forecasts with held-out values.
+
+The screenshot shows **9 training examples and 3 test examples** under the chronological 80/20 split. Errors below are in percentage points of utilization.
+
+| Resource | Mean absolute error (MAE) | Root mean squared error (RMSE) |
+| --- | ---: | ---: |
+| CPU | 9.479 | 12.899 |
+| RAM | 5.824 | 7.913 |
+
+MAE gives the average size of a miss. RMSE gives more weight to large misses. These preliminary results describe one small simulated run. Three test examples cannot establish performance on real workloads.
+
+## Run locally
+
+Use Python 3.10–3.12 (3.12 recommended), Node.js 20 or newer, and npm. The commands below use a macOS or Linux shell.
+
+```bash
+git clone https://github.com/adilalam021/cloud-digital-twin.git
+cd cloud-digital-twin
+```
+
+Open two terminals in the repository root. If you downloaded a ZIP, extract it first and open both terminals in the extracted folder.
 
 ### Terminal 1 — Backend
 
 ```bash
-cd ~/Downloads/cloud-digital-twin/backend
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
@@ -49,7 +87,7 @@ If your Mac has multiple Python versions, use `python3.12` instead of `python3` 
 ### Terminal 2 — Frontend
 
 ```bash
-cd ~/Downloads/cloud-digital-twin/frontend
+cd frontend
 npm install
 npm run dev
 ```
@@ -64,16 +102,6 @@ If you are updating the earlier project version, copy your existing `backend/dig
 
 Do not delete `digital_twin.db` unless you intentionally want to reset your project data.
 
-## ML evaluation: how to interpret it
-
-- The historical fleet snapshots are ordered by time.
-- Supervised examples use the current snapshot and its change from the previous snapshot to predict the next snapshot.
-- The final 20% of examples are held out chronologically as test data. The model is trained only on the earlier 80%.
-- MAE is the average absolute prediction error; RMSE penalizes larger errors more strongly.
-- CPU and RAM are evaluated separately.
-- Actual-vs-predicted charts show only the held-out test points.
-- With limited simulated data, metrics are preliminary. Report the training/test sample counts and do not claim production-grade accuracy. For a stronger research evaluation, collect more snapshots and repeat across multiple time periods.
-
 ## Demo sequence
 
 1. Dashboard: explain the virtual fleet and average utilization.
@@ -84,6 +112,8 @@ Do not delete `digital_twin.db` unless you intentionally want to reset your proj
 6. Analytics: show fleet-level CPU/RAM history and saved simulation records.
 7. Restart only the backend and confirm the database records remain.
 
-## Academic honesty / scope
+## Limitations and future work
 
-The project simulates cloud infrastructure in software; it does not provision real AWS EC2 instances or read live AWS telemetry. Seed metrics are synthetic demonstration data. The prediction model is a prototype and must be evaluated on the displayed held-out samples. Do not invent accuracy values or describe synthetic metrics as measurements from a real cloud deployment.
+CloudTwin models virtual servers locally. It neither provisions AWS instances nor reads live cloud telemetry. The scaling recommendations are advisory.
+
+A stronger evaluation would compare the Random Forest with the last-value baseline across longer workload histories, multiple time windows, and different failure scenarios. A separate validation step would test the forecasts against authorized real-world telemetry.
