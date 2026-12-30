@@ -1,6 +1,10 @@
 # CloudTwin · Cloud infrastructure simulation and forecasting
 
-CloudTwin lets you change the workload on a virtual server fleet, simulate a failure, and see how the remaining servers respond. It runs locally with synthetic data. You can explore capacity decisions without a cloud account or access to production systems.
+[![Live Demo – Open CloudTwin](https://img.shields.io/badge/Live_Demo-Open_CloudTwin-2855D9?style=for-the-badge)](https://cloud-digital-twin-frontend.onrender.com/)
+
+[Live dashboard](https://cloud-digital-twin-frontend.onrender.com/) · [Backend](https://cloud-digital-twin-jpqh.onrender.com/) · [API documentation](https://cloud-digital-twin-jpqh.onrender.com/docs) · [Health check](https://cloud-digital-twin-jpqh.onrender.com/health)
+
+CloudTwin lets you change the workload on a virtual server fleet, simulate a failure, and see how the remaining servers respond. The public demo runs on Render. Both the hosted and local versions use synthetic data. You can explore capacity decisions without a cloud account or access to production systems.
 
 [Explore the screenshots](#screenshots) · [Review the results](#simulation-results) · [Run locally](#run-locally)
 
@@ -78,6 +82,8 @@ python -m pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+These local addresses work only while the backend is running on your machine.
+
 Backend: http://127.0.0.1:8000  
 API docs: http://127.0.0.1:8000/docs  
 Health check: http://127.0.0.1:8000/health
@@ -114,6 +120,6 @@ Do not delete `digital_twin.db` unless you intentionally want to reset your proj
 
 ## Limitations and future work
 
-CloudTwin models virtual servers locally. It neither provisions AWS instances nor reads live cloud telemetry. The scaling recommendations are advisory.
+CloudTwin models virtual servers in software. It neither provisions AWS instances nor reads live cloud telemetry. The scaling recommendations are advisory.
 
 A stronger evaluation would compare the Random Forest with the last-value baseline across longer workload histories, multiple time windows, and different failure scenarios. A separate validation step would test the forecasts against authorized real-world telemetry.
